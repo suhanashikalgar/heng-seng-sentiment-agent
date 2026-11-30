@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.env
+.pytest_cache/
+data/raw/*.json
+data/processed/*.parquet
+data/processed/*.csv
+reports/
+*.egg-info/
+dist/
+build/
