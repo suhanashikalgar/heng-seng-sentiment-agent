@@ -1,93 +1,170 @@
-# Hang Seng (HKEX) & KOSPI (KRX) Multi-Source Sentiment Price Prediction Agent
+# Hang Seng & KOSPI Multi-Source Sentiment Research Pipeline
 
-A Python sentiment & quantitative forecasting pipeline that scrapes **2 social sources per exchange via Apify**, ingests **financial news via Exa.com**, aligns all timestamps strictly to **UTC** and trading-bar cutoffs (zero look-ahead bias), extracts creative alternative-data & technical features, trains an **out-of-sample walk-forward predictive model** for $n+1$ asset prices, and produces an interactive visual dashboard.
+<p align="center">
+  <strong>Exploring how social sentiment, financial news and quantitative features can be combined for next-session market research.</strong>
+</p>
 
----
+<p align="center">
+  <img src="https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white" alt="Python" />
+  <img src="https://img.shields.io/badge/Tests-pytest-0A9EDC?logo=pytest&logoColor=white" alt="pytest" />
+  <img src="https://img.shields.io/badge/Charts-Plotly-3F4F75?logo=plotly&logoColor=white" alt="Plotly" />
+  <img src="https://img.shields.io/badge/Status-Research%20prototype-blue" alt="Research prototype" />
+</p>
 
-## 1. Tracked Exchanges, Assets & Data Sources
+This repository contains a Python research pipeline for studying sentiment and quantitative signals for selected Hong Kong (HKEX) and South Korean (KRX) listed assets. It is organized into data ingestion, NLP/sentiment features, quantitative modelling, reporting, and tests.
 
-| Exchange | Tickers (5 Assets) | Apify Social Sources (2 per exchange) | News Source |
-| :--- | :--- | :--- | :--- |
-| **HKEX** (Hang Seng, `UTC+8`, close `16:00 HKT` / `08:00 UTC`) | `0700.HK` Tencent, `9988.HK` Alibaba, `0005.HK` HSBC, `3690.HK` Meituan, `1211.HK` BYD | 1. **LIHKG (財經台)** (`apify/playwright-scraper`)<br>2. **AAStocks & ETNet** (`apify/cheerio-scraper`) | **Exa.com** (`exa-py` `search_and_contents`) |
-| **KRX** (KOSPI, `UTC+9`, close `15:30 KST` / `06:30 UTC`) | `005930.KS` Samsung, `000660.KS` SK Hynix, `035420.KS` NAVER, `005380.KS` Hyundai Motor, `373220.KS` LG Energy Solution | 1. **Naver Finance (종목토론실)** (`apify/cheerio-scraper`)<br>2. **Daum Finance (토론실)** (`apify/playwright-scraper`) | **Exa.com** (`exa-py` `search_and_contents`) |
+> **Research disclaimer:** This is an educational software project, not investment advice, a trading recommendation, or a production-grade forecasting service. Model outputs are uncertain and must not be used to make financial decisions. Historical or synthetic demonstrations do not establish predictive performance.
 
-> **Actor ID Overrides:** All 4 Apify sources default to official Apify actors (`apify/playwright-scraper`, `apify/cheerio-scraper`) that work on Apify's free tier. You can also override them in `.env` with dedicated community actors (`claude_code_reviewer/lihkg-scraper`, `bovi/aastocks-scraper`, `parseforge/naver-finance-scraper`).
+## What it explores
 
----
+- **Multi-source ingestion:** optional social data through Apify, financial news through Exa, and market prices through yfinance.
+- **Timestamp alignment:** normalizing timestamps to UTC and aligning content to exchange trading sessions to reduce look-ahead leakage.
+- **Sentiment features:** rule-based multilingual sentiment with optional transformer/LLM integrations.
+- **Quantitative features:** sentiment/engagement features and technical indicators.
+- **Model comparison:** walk-forward evaluation of regression models against a naive persistence baseline.
+- **Reporting:** tabular outputs and interactive Plotly reports.
 
-## 2. How to Generate Your Apify & Exa API Keys
+## Markets and example universe
 
-Both platforms offer free tiers sufficient to run and reproduce this pipeline:
+The configured universe includes five illustrative tickers for each market:
 
-### A. Generate `APIFY_API_TOKEN`
-1. Go to [https://console.apify.com/sign-up](https://console.apify.com/sign-up) and create a free account (includes monthly free platform credits).
-2. In the Apify Console left sidebar, go to **Settings → API & Integrations** (direct link: `https://console.apify.com/settings/integrations`).
-3. Under **Personal API tokens**, click **+ Create new token** (or copy your default token starting with `apify_api_...`).
-4. Paste it into `.env` as `APIFY_API_TOKEN=apify_api_...`.
+| Market | Example tickers |
+|---|---|
+| HKEX | `0700.HK`, `9988.HK`, `0005.HK`, `3690.HK`, `1211.HK` |
+| KRX | `005930.KS`, `000660.KS`, `035420.KS`, `005380.KS`, `373220.KS` |
 
-### B. Generate `EXA_API_KEY`
-1. Go to [https://dashboard.exa.ai/](https://dashboard.exa.ai/) and sign up for a free Exa developer account.
-2. Open **API Keys** in the Exa Dashboard (`https://dashboard.exa.ai/api-keys`).
-3. Click **Create API Key**, give it a name (e.g., `hangseng-sentiment-agent`), and copy the key.
-4. Paste it into `.env` as `EXA_API_KEY=...`.
+Data source availability, exchange calendars, ticker coverage, API quotas, and provider terms can change. Confirm these before running a live collection.
 
----
+## Pipeline overview
 
-## 3. Setup & Usage
-
-```bash
-# 1. Create virtual environment & install dependencies
-uv venv .venv
-.venv\Scripts\activate      # On macOS/Linux: source .venv/bin/activate
-uv pip install -r requirements.txt
-
-# 2. Configure API credentials
-copy .env.example .env      # On macOS/Linux: cp .env.example .env
-# Edit .env and fill in APIFY_API_TOKEN and EXA_API_KEY
+```mermaid
+flowchart LR
+    Social[Social sources] --> Ingest[Ingestion and UTC alignment]
+    News[Financial news] --> Ingest
+    Prices[Market prices] --> Ingest
+    Ingest --> NLP[Sentiment and feature engineering]
+    NLP --> Quant[Walk-forward model evaluation]
+    Quant --> Reports[Metrics, predictions and Plotly reports]
 ```
 
-### Commands
-- **Run full live pipeline (Apify + Exa + yfinance):**
-  ```bash
-  python main.py run
-  ```
-- **Verify saved $n+1$ predictions against actual next-day closes & OOS metrics:**
-  ```bash
-  python main.py verify --predictions reports/predictions.json
-  ```
-- **Run offline/synthetic demo preview (no API keys required):**
-  ```bash
-  python main.py demo
-  ```
-- **Run automated unit & integration tests:**
-  ```bash
-  pytest -v
-  ```
+## Project structure
+
+```text
+.
+├── main.py
+├── src/
+│   ├── config.py
+│   ├── ingestion/       # Social, news, market data and demo fixtures
+│   ├── nlp/             # Sentiment and feature engineering
+│   ├── quant/           # Models and technical indicators
+│   ├── reporting/       # Report generation
+│   ├── pipeline.py
+│   └── schemas.py
+├── tests/               # Alignment, sentiment, validation and pipeline tests
+├── .env.example
+├── pyproject.toml
+└── requirements.txt
+```
+
+## Setup
+
+Python 3.10 or later is required.
+
+### 1. Clone and create an environment
+
+```bash
+git clone https://github.com/suhanashikalgar/heng-seng-sentiment-agent.git
+cd heng-seng-sentiment-agent
+python -m venv .venv
+```
+
+Activate the environment:
+
+```bash
+# Windows PowerShell
+.venv\\Scripts\\Activate.ps1
+
+# macOS / Linux
+source .venv/bin/activate
+```
+
+### 2. Install dependencies
+
+```bash
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+```
+
+Optional NLP and LLM dependencies are documented in `pyproject.toml`. Install only the optional integrations you intend to configure.
+
+### 3. Configure API keys (optional for demo mode)
+
+```bash
+# Windows
+copy .env.example .env
+
+# macOS / Linux
+cp .env.example .env
+```
+
+Edit `.env` locally and add provider credentials only if you are running the corresponding live ingestion integrations. Never commit a populated `.env` file or paste credentials into issues or logs.
+
+## Run
+
+The CLI exposes the following modes:
+
+```bash
+# Offline demonstration using demo fixtures
+python main.py demo
+
+# Live ingestion (requires provider credentials and network access)
+python main.py run
+
+# Verify previously generated predictions
+python main.py verify --predictions reports/predictions.json
+```
+
+Run the automated tests:
+
+```bash
+pytest -v
+```
+
+Live mode depends on third-party provider availability, API quotas, network access, and current source website behavior. Use demo mode to explore the pipeline without external credentials.
+
+## Evaluation approach
+
+The modelling module includes expanding-window walk-forward evaluation and compares candidate regressors with a naive persistence baseline. Reported metrics may include:
+
+- RMSE and MAE
+- MAPE (where defined and numerically appropriate)
+- Directional accuracy
+- Spearman information coefficient
+- Strategy-oriented summary statistics
+
+**Important:** Metrics are only meaningful when generated from a documented dataset, split, target definition and reproducible run. Do not quote a performance number in a resume or report unless you can reproduce it and explain the baseline, evaluation window, leakage controls and limitations.
+
+## Security and responsible use
+
+- Keep API tokens in local environment variables; never commit secrets.
+- Respect provider terms, robots policies, rate limits, copyright and applicable privacy requirements when collecting public content.
+- Do not treat social posts as verified facts.
+- Do not use the outputs as financial advice or automated trading instructions.
+- Review data quality, missingness, timestamp conversion and market-calendar assumptions before interpreting results.
+
+## Roadmap
+
+- [ ] Publish a reproducible demo run with sample inputs and generated outputs.
+- [ ] Add a concise model evaluation report with dataset provenance and baseline metrics.
+- [ ] Add CI for tests and static checks.
+- [ ] Add a data dictionary and feature definitions.
+- [ ] Add a dashboard screenshot or short walkthrough.
+- [ ] Document provider quotas, collection limitations and source attribution.
+
+## Author
+
+**Suhana Shikalgar** · [GitHub](https://github.com/suhanashikalgar) · [LinkedIn](https://www.linkedin.com/in/suhana-shikalgar/)
 
 ---
 
-## 4. Pipeline Methodology & Creative Signals
-
-1. **UTC & Close-Cutoff Alignment (`src/ingestion/market_data.py`):**
-   - Converts heterogeneous timestamps (HKT, KST, epoch ms/s, Korean `"3분 전"`, Cantonese `"2小時前"`) into UTC.
-   - Posts/articles published **after** the local exchange close (`16:00 HKT` or `15:30 KST`) or on weekends roll forward to the next trading session so day $t$ features **never leak** into day $t$'s close.
-2. **Multilingual Hybrid Sentiment (`src/nlp/sentiment.py`):**
-   - Domain-tuned Cantonese/Traditional Chinese, Korean stock-board slang (`떡상`, `가즈아`, `물렸다`, `爆升`, `蟹貨`, `止蝕`), and English financial lexicons with negation & crowd-reaction adjustment.
-   - Optional HuggingFace `cardiffnlp/twitter-xlm-roberta-base-sentiment` (`ENABLE_TRANSFORMER_NLP=true`) and optional Gemini/OpenAI enrichment (`ENABLE_LLM_ENRICHMENT=true`).
-3. **Creative Alternative-Data & Risk Features (`src/nlp/features.py`, `src/quant/technicals.py`):**
-   - **Engagement- & Follower-Weighted Sentiment** ($1 + 0.5\ln(1+\text{likes}) + 0.8\ln(1+\text{reposts}) + 0.25\ln(1+\text{views}) + 0.4\ln(1+\text{followers})$).
-   - **Retail vs. Institutional News Divergence** (`social_sentiment - news_sentiment`).
-   - **Hype / FOMO Index** (20-day mention z-score $\times |\text{sentiment}|$).
-   - **Multi-Method Support & Resistance**: Floor Pivots ($S_2, S_1, P, R_1, R_2$), 20-day Swing High/Low, Bollinger Bands, Risk/Reward ratio, and inverse-volatility fractional-Kelly position sizing.
-4. **Rigorous Out-of-Sample Walk-Forward Validation (`src/quant/model.py`):**
-   - Expanding-window walk-forward CV comparing `Ridge`, `ElasticNet`, `RandomForest`, and `HistGBR` against a **Naive Persistence** baseline ($\hat{P}_{t+1} = P_t$), reporting OOS RMSE, MAE, MAPE, Directional Accuracy %, Spearman IC, and OOS Strategy Sharpe.
-5. **Visual Outputs (`reports/`):**
-   - `reports/sentiment_report.html` — Interactive Plotly dashboard sorted by social mentions / sentiment score / direction per exchange.
-   - `reports/charts/exchange_leaderboard.png` & `reports/charts/oos_predictions_grid.png`
-   - `reports/ticker_summary.csv` & `reports/predictions.json`
-
----
-
-## 5. Submission Checklist (`gilad@crowdwisdomtrading.com`)
-- [ ] Push repository to GitHub/GitLab (ensure `.env` is **not** committed—`.gitignore` already excludes it).
-- [ ] Include your `APIFY_API_TOKEN`, `EXA_API_KEY`, and the Apify Actor IDs printed in `reports/predictions.json` (`apify_actor_audit_log`).
+If you find a bug or have an improvement idea, please open an issue with reproducible steps and sanitized logs.
